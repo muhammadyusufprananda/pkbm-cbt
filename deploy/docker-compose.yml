@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pkbm}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pkbm_secret_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-pkbm_cbt}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pkbm} -d ${POSTGRES_DB:-pkbm_cbt}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      API_PORT: 8080
+      DATABASE_URL: postgres://${POSTGRES_USER:-pkbm}:${POSTGRES_PASSWORD:-pkbm_secret_dev}@postgres:5432/${POSTGRES_DB:-pkbm_cbt}?sslmode=disable
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      EXAM_BROWSER_SECRET: ${EXAM_BROWSER_SECRET:-change-me-exam-browser-hmac-secret-32chars}
+      MEDIA_ROOT: /data/media_uploads
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-5}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost}
+    volumes:
+      - media_uploads:/data/media_uploads
+
+  caddy:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.caddy
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pg_data:
+  media_uploads:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,21 @@
+# Env & secrets
+.env
+.env.local
+.env.*.local
+
+# Go
+backend/bin/
+backend/tmp/
+*.exe
+*.test
+*.out
+
+# Media uploads
+media_uploads/
+backend/media_uploads/
+
+# Node / Vite
+web/node_modules/
+web/dist/
+.DS_Store
+Thumbs.db
